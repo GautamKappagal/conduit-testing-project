@@ -256,11 +256,46 @@ test.describe('Edge cases', () => {
   });
 
   test('TC29 - Whitespace-only title is rejected by the API [edge/negative]', async ({ request }) => {
+    knownBug('BUG-005', 'whitespace title -> 500 and an orphan article row is saved');
     const user = await registerViaApi(request);
     const res = await request.post(`${API}/articles`, {
       headers: authHeaders(user.token),
-      data: { article: { title: '     ', description: 'd', body: 'b' } },
+      data: { article: { title: '     ', description: 'd', body: 'b', tagList: [] } },
     });
     expect(res.status()).toBe(422);
+    // A 422 must come from "title is required", not from a leftover duplicate record
+    const msg = (await res.json()).errors.body[0];
+    expect(msg).toMatch(/title/i);
+    expect(msg).not.toMatch(/already exists/i);
+  });
+
+  test('TC31 - Concurrent articles introducing the same new tag all succeed [edge/concurrency]', async ({ request, playwright }) => {
+    knownBug('BUG-008', 'race on Tag insert -> 500 and orphan articles (no transaction)');
+    test.setTimeout(60_000);
+    const user = await registerViaApi(request, 'racer');
+    const ROUNDS = 5; // a race is timing-dependent: several rounds make detection reliable
+    const N = 10;     // concurrent creates per round, each sharing one brand-new tag
+    const failures = [];
+
+    for (let round = 0; round < ROUNDS; round++) {
+      const tag = `race${uid()}`;
+      // One request context per call = separate connections, so requests truly overlap on the server
+      const clients = await Promise.all(Array.from({ length: N }, () => playwright.request.newContext()));
+      const statuses = await Promise.all(
+        clients.map((c, i) =>
+          c.post(`${API}/articles`, {
+            headers: authHeaders(user.token),
+            data: { article: { title: `Race ${tag} ${i}`, description: 'd', body: 'b', tagList: [tag] } },
+          }).then((r) => r.status())
+        )
+      );
+      await Promise.all(clients.map((c) => c.dispose()));
+
+      // Every article must be stored under its author and carry the tag
+      const body = await (await request.get(`${API}/articles?tag=${tag}&limit=50`)).json();
+      const stored = body.articles.filter((a) => a.author && a.author.username === user.username).length;
+      if (statuses.some((st) => st !== 201) || stored !== N) failures.push({ round, statuses, stored });
+    }
+    expect(failures, 'rounds where a create failed or an article lost its author/tag').toEqual([]);
   });
 });

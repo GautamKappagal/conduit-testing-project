@@ -75,7 +75,7 @@ async function createArticleViaApi(request, token, overrides = {}) {
     title: `Article ${uid()}`,
     description: 'Article for testing',
     body: 'Original article content.',
-    tagList: ['testing'],
+    tagList: [`tag${uid()}`], // unique tag avoids BUG-008 race in unrelated tests
     ...overrides,
   };
   const res = await request.post(`${API}/articles`, {

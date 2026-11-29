@@ -84,9 +84,12 @@ test.describe('Authentication', () => {
   });
 
   test('TC13 - Reject registration with an invalid email at API level [negative/bypass]', async ({ request }) => {
+    knownBug('BUG-002', 'server accepts malformed e-mail addresses');
     const data = newUserData('bad');
+    // Bypass the browser's type="email" check; unique value so "already exists" cannot mask the result
+    const invalidEmail = `not-an-email-${data.username}`;
     const res = await request.post(`${API}/users`, {
-      data: { user: { ...data, email: 'not-an-email' } },
+      data: { user: { ...data, email: invalidEmail } },
     });
     expect(res.status()).toBe(422);
   });

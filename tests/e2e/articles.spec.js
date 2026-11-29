@@ -8,12 +8,13 @@ test.describe('Article workflows', () => {
   test('TC04 - Create a new article [positive]', async ({ page, request }) => {
     const user = await registerViaUi(page, 'author');
     const title = `Test Article ${uid()}`;
+    const tag = `tag${uid()}`;
 
     await page.getByRole('link', { name: /new article/i }).click();
     await page.locator('input[name="title"]').fill(title);
     await page.locator('input[name="description"]').fill('Article for testing');
     await page.locator('textarea[name="body"]').fill('Original article content.');
-    await page.locator('input[name="tags"]').fill('testing');
+    await page.locator('input[name="tags"]').fill(tag);
     await page.getByRole('button', { name: /publish article/i }).click();
 
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -25,7 +26,7 @@ test.describe('Article workflows', () => {
     expect(article.title).toBe(title);
     expect(article.description).toBe('Article for testing');
     expect(article.body).toBe('Original article content.');
-    expect(article.tagList).toContain('testing');
+    expect(article.tagList).toContain(tag);
     expect(article.author.username).toBe(user.username);
   });
 
