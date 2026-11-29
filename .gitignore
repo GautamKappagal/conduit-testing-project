@@ -45,4 +45,6 @@ yarn-error.log*
 # generated docs
 playwright-report/
 test-results/
-reports/
+reports/*
+!reports/default/
+!reports/bugs/
