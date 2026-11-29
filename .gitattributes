@@ -1,0 +1,5 @@
+# Never apply line-ending conversion to binary documents
+*.pdf binary
+*.png binary
+*.webm binary
+*.zip binary
